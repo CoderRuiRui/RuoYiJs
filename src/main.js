@@ -153,20 +153,9 @@ async function enterApp(session) {
   if (!location.hash) navigate('dashboard');
 }
 
-async function detectServerMode() {
-  try {
-    const response = await fetch('/api/health', { cache: 'no-store' });
-    if (!response.ok) return false;
-    const data = await response.json();
-    return data?.ok === true && data?.mode === 'server';
-  } catch {
-    return false;
-  }
-}
-
 async function boot() {
   try {
-    const serverMode = await detectServerMode();
+    const serverMode = import.meta.env.VITE_RUOYI_MODE === 'server';
     renderBoot(serverMode ? '连接服务端数据库' : '检查浏览器环境', 5, serverMode ? 'Node.js 服务端 · SQLite 文件' : '专用 Worker · SQLite WASM · OPFS');
     if (!serverMode) {
       if (!window.isSecureContext) throw new Error('需要 HTTPS 或 localhost 安全上下文');
@@ -225,7 +214,7 @@ async function boot() {
     }
     return status;
   } catch (error) {
-    root.innerHTML = `<main class="boot-screen"><section class="boot-card"><div class="brand-mark">!</div><h1>无法启动应用</h1><p class="boot-subtitle">${error.message}</p><p class="boot-detail">请检查服务端状态，或使用 Chrome/Edge 通过 localhost/HTTPS 打开静态模式。</p></section></main>`;
+    root.innerHTML = `<main class="boot-screen"><section class="boot-card"><div class="brand-mark">!</div><h1>无法启动应用</h1><p class="boot-subtitle">${error.message}</p><p class="boot-detail">请检查 Node.js 服务、网络连接和浏览器控制台。</p></section></main>`;
   }
 }
 

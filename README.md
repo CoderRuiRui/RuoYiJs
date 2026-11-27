@@ -5,9 +5,9 @@ RuoYiJs 是一个受 RuoYi 4.8.3 启发的管理后台，支持两种运行模�
 1. **静态模式**：原生 HTML/CSS/JavaScript + SQLite WASM + OPFS + SharedWorker，无需后端。
 2. **服务端模式**：静态前端 + Node.js/Express 单体服务 + 服务端 SQLite 文件，支持多用户共享数据与 24×7 定时任务。
 
-前端启动时会探测 `/api/health`：存在服务端 API 时自动使用服务端模式，否则回退到静态模式。
+前端运行模式由所在分支决定，不做自动探测或降级。
 
-> RuoYiJs 是独立改写项目，与 RuoYi 官方无隶属关系。
+> RuoYiJs 的发展离不开 RuoYi 开源项目。衷心感谢 RuoYi 团队与社区贡献者，本项目在其设计、数据模型和交互实践基础上进行 JavaScript 改写与扩展。
 
 ## 分支说明
 
@@ -16,20 +16,21 @@ RuoYiJs 是一个受 RuoYi 4.8.3 启发的管理后台，支持两种运行模�
 | 分支 | 定位 | 数据存储 | 定时任务 | 适用场景 |
 |---|---|---|---|---|
 | [`master`](https://gitee.com/chensanzang/RuoYiJs/tree/master) | 纯静态模式，默认分支 | 浏览器 OPFS | 仅在至少一个应用标签页打开时运行 | 单机使用、静态托管、Gitee Pages、无需后端的演示 |
-| [`server`](https://gitee.com/chensanzang/RuoYiJs/tree/server) | 服务端单体模式 | 服务器 `data/admin.sqlite` | Node.js 进程 24×7 运行 | 内网多人、共享数据、服务器常驻调度 |
+| [`server`](https://gitee.com/chensanzang/RuoYiJs/tree/server) | 服务端单体模式，固定运行 | 服务器 `data/admin.sqlite` | Node.js 进程 24×7 运行 | 内网多人、共享数据、服务器常驻调度 |
 
 ### 如何选择
 
 - 只需要把页面放到静态服务器，每个用户在自己浏览器里独立使用：选择 `master`。
 - 需要所有用户共享一份数据库，关闭浏览器后任务仍执行：选择 `server`。
-- `server` 分支保留静态模式回退；检测不到 `/api/health` 时仍可使用 OPFS + SharedWorker。
-- `master` 分支不包含 Node.js 服务端代码，不能提供共享数据库和服务器调度。
+- `master` 分支固定使用纯静态模式，不包含 Node.js 服务端代码。
+- `server` 分支固定使用服务端模式；API 不可用时显示启动错误，不会回退到静态模式。
+- 两个分支的 UI、Schema、迁移、种子和业务仓储保持一致，但运行模式不自动切换。
 
 ### 分支关系
 
 ```text
 master（纯静态）
-  └─ server（服务端单体 + 静态回退）
+  └─ server（服务端单体）
 ```
 
 `server` 是在 `master` 基础上增加服务端能力，不是另一套独立 UI。两个分支共用相同的页面、Schema、迁移、种子和业务仓储。
@@ -101,7 +102,7 @@ HOST=0.0.0.0 PORT=3000 DATA_DIR=./data ADMIN_PASSWORD='强密码' npm start
 - 静态模式需要支持 OPFS、SharedWorker、WebAssembly 的现代浏览器
 - 服务端模式不要求浏览器支持 OPFS 或 SharedWorker
 
-### 静态模式
+### 静态模式（仅 `master` 分支）
 
 ```bash
 npm ci
@@ -206,10 +207,10 @@ npm test
 # 服务端适配器、迁移、事务与调度测试
 npm run test:server
 
-# 静态模式桌面 Chrome E2E
+# 服务端模式 E2E（server 分支）
 npm run test:e2e
 
-# 服务端模式 E2E
+# 服务端模式 E2E 别名
 npm run test:server:e2e
 
 # H5 多视口矩阵
@@ -238,8 +239,8 @@ H5 默认覆盖：
 
 推荐使用最新版 Chrome 或 Edge。
 
-- **服务端模式**：业务逻辑在 Node.js，浏览器只需支持现代 ES Modules 与 Fetch。
-- **静态模式**：需要 OPFS、SharedWorker、WebAssembly 等浏览器能力。
+- **`master` 静态模式**：需要 OPFS、SharedWorker、WebAssembly 等浏览器能力。
+- **`server` 服务端模式**：业务逻辑在 Node.js，浏览器只需支持现代 ES Modules 与 Fetch；API 不可用时不会降级。
 
 当前验证边界：
 
@@ -294,7 +295,7 @@ js项目/
 ├─ public/
 │  └─ favicon.svg
 ├─ src/
-│  ├─ main.js                 # 启动、模式探测、登录、会话
+│  ├─ main.js                 # 启动、分支固定模式、登录、会话
 │  ├─ db/                     # DbClient、Worker/HTTP transport、协议
 │  ├─ ui/                     # 应用壳、路由、表格、表单、弹窗、树控件
 │  ├─ features/               # 各业务域页面与动态运行时
@@ -325,7 +326,7 @@ UI → DbClient → SharedWorker Broker → Leader Dedicated Worker → SQLite W
 UI → DbClient → HTTP RPC → Express → DatabaseRuntime → node:sqlite / data/admin.sqlite
 ```
 
-两种模式共用同一套 Schema、迁移、种子、查询注册表、事务注册表和业务仓储。
+两种模式共用同一套 Schema、迁移、种子、查询注册表、事务注册表和业务仓储，但由分支固定选择运行模式。
 
 ## 已知边界
 

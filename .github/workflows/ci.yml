@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, server]
   pull_request:
   workflow_dispatch:
 
@@ -44,11 +44,8 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Desktop E2E
-        run: npm run test:e2e
-
       - name: Server-mode E2E
-        run: npm run test:server:e2e
+        run: npm run test:e2e
 
       - name: H5 viewport matrix
         run: npm run test:h5
