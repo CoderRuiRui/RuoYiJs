@@ -1,8 +1,66 @@
 # RuoYiJs
 
-RuoYiJs 是一个受 RuoYi 4.8.3 启发的**纯静态管理后台**。项目使用原生 HTML、CSS 和 JavaScript ES Modules，将 SQLite WASM 运行在浏览器 Worker 中，并通过 OPFS 持久化数据，不需要 Java、Node.js 后端或远程数据库。
+RuoYiJs 是一个受 RuoYi 4.8.3 启发的管理后台，支持两种运行模式：
+
+1. **静态模式**：原生 HTML/CSS/JavaScript + SQLite WASM + OPFS + SharedWorker，无需后端。
+2. **服务端模式**：静态前端 + Node.js/Express 单体服务 + 服务端 SQLite 文件，支持多用户共享数据与 24×7 定时任务。
+
+前端启动时会探测 `/api/health`：存在服务端 API 时自动使用服务端模式，否则回退到静态模式。
 
 > RuoYiJs 是独立改写项目，与 RuoYi 官方无隶属关系。
+
+## 分支说明
+
+本仓库使用两个分支区分运行形态：
+
+| 分支 | 定位 | 数据存储 | 定时任务 | 适用场景 |
+|---|---|---|---|---|
+| [`master`](https://gitee.com/chensanzang/RuoYiJs/tree/master) | 纯静态模式，默认分支 | 浏览器 OPFS | 仅在至少一个应用标签页打开时运行 | 单机使用、静态托管、Gitee Pages、无需后端的演示 |
+| [`server`](https://gitee.com/chensanzang/RuoYiJs/tree/server) | 服务端单体模式 | 服务器 `data/admin.sqlite` | Node.js 进程 24×7 运行 | 内网多人、共享数据、服务器常驻调度 |
+
+### 如何选择
+
+- 只需要把页面放到静态服务器，每个用户在自己浏览器里独立使用：选择 `master`。
+- 需要所有用户共享一份数据库，关闭浏览器后任务仍执行：选择 `server`。
+- `server` 分支保留静态模式回退；检测不到 `/api/health` 时仍可使用 OPFS + SharedWorker。
+- `master` 分支不包含 Node.js 服务端代码，不能提供共享数据库和服务器调度。
+
+### 分支关系
+
+```text
+master（纯静态）
+  └─ server（服务端单体 + 静态回退）
+```
+
+`server` 是在 `master` 基础上增加服务端能力，不是另一套独立 UI。两个分支共用相同的页面、Schema、迁移、种子和业务仓储。
+
+### 切换分支
+
+```bash
+git clone https://gitee.com/chensanzang/RuoYiJs.git
+cd RuoYiJs
+
+# 纯静态模式
+git checkout master
+npm ci
+npm run dev
+
+# 服务端单体模式
+git checkout server
+npm ci
+npm run build
+HOST=0.0.0.0 PORT=3000 DATA_DIR=./data ADMIN_PASSWORD='强密码' npm start
+```
+
+### 从静态模式迁移到服务端模式
+
+1. 在 `master` 分支打开“系统工具 → 数据库导入导出”，导出 `admin.sqlite`。
+2. 切换至 `server` 分支并安装依赖、构建前端。
+3. 设置 `ADMIN_PASSWORD` 后启动 Node.js 服务。
+4. 在服务端页面进入“系统工具 → 数据库导入导出”，导入刚才的文件。
+5. 校验用户、角色、菜单、表单、动态页面和任务配置。
+
+静态模式的 OPFS 数据不会自动同步到服务器，必须通过导出/导入迁移。
 
 ## 功能概览
 
@@ -13,7 +71,9 @@ RuoYiJs 是一个受 RuoYi 4.8.3 启发的**纯静态管理后台**。项目使�
 - 表单设计、版本、发布、条件联动、提交记录、非图片附件
 - 代码生成器：生成完整 CRUD ZIP，并可一键安装为动态页面
 - 声明式动态 CRUD / 表单页面
-- SharedWorker 多标签页共享、Leader 故障接管、Presence
+- 静态模式：SharedWorker 多标签页共享、Leader 故障接管、Presence
+- 服务端模式：HTTP RPC、Bearer Token 会话、服务端 Presence、事件轮询
+- 服务端调度：任务检查、指标采样、告警评估独立于浏览器运行
 - H5 响应式布局：移动抽屉、卡片列表、折叠筛选、底部弹层
 - PBKDF2-HMAC-SHA256 密码哈希
 
@@ -23,12 +83,14 @@ RuoYiJs 是一个受 RuoYi 4.8.3 启发的**纯静态管理后台**。项目使�
 |---|---|
 | UI | 原生 HTML / CSS / JavaScript ES Modules |
 | 构建 | Vite |
-| 数据库 | SQLite WASM `3.54.1-build1` |
-| 持久化 | 浏览器 OPFS |
-| Worker | Dedicated Worker + SharedWorker |
-| 多标签页 | SharedWorker Broker、Leader 选举、Presence |
+| 静态数据库 | SQLite WASM `3.54.1-build1` + OPFS |
+| 服务端 | Node.js `>=22.12.0` + Express 5 |
+| 服务端数据库 | Node.js 内置 `node:sqlite` + WAL |
+| Worker | Dedicated Worker + SharedWorker（静态模式） |
+| 定时任务 | SharedWorker（静态）/ Node.js 进程（服务端） |
 | 测试 | Vitest、Playwright |
 | ZIP | fflate |
+| 部署 | 静态托管、Node.js、Docker |
 
 ## 快速开始
 
@@ -36,7 +98,10 @@ RuoYiJs 是一个受 RuoYi 4.8.3 启发的**纯静态管理后台**。项目使�
 
 - Node.js `>=22.12.0`
 - npm
-- 支持 OPFS、SharedWorker、WebAssembly 的现代浏览器
+- 静态模式需要支持 OPFS、SharedWorker、WebAssembly 的现代浏览器
+- 服务端模式不要求浏览器支持 OPFS 或 SharedWorker
+
+### 静态模式
 
 ```bash
 npm ci
@@ -49,16 +114,44 @@ npm run dev
 http://localhost:5173
 ```
 
-演示账号：
+### 服务端模式
+
+开发环境同时启动 API 与 Vite：
+
+```bash
+npm ci
+npm run dev:all
+```
+
+- 前端：`http://localhost:5173`
+- API：`http://localhost:3000/api/health`
+
+生产启动：
+
+```bash
+npm ci
+npm run build
+HOST=0.0.0.0 PORT=3000 DATA_DIR=./data ADMIN_PASSWORD='强密码' npm start
+```
+
+打开：
+
+```text
+http://服务器IP:3000
+```
+
+开发环境默认账号：
 
 ```text
 账号：admin
 密码：admin123
 ```
 
-> 演示账号仅用于本地体验。公网部署前必须修改默认密码，不要直接使用演示账号暴露管理后台。
+生产环境必须通过 `ADMIN_PASSWORD` 设置初始管理员密码；未设置时服务拒绝启动。
 
 ## 构建与部署
+
+### 静态部署
 
 ```bash
 npm run build
@@ -67,31 +160,71 @@ npm run preview
 
 构建产物位于 `dist/`，可部署到任意静态 HTTPS 服务或支持静态页面的托管平台。
 
-注意事项：
-
 - 不要通过 `file://` 直接打开 `index.html`，OPFS 需要安全上下文。
 - 部署路径使用相对资源，可放在域名子目录。
 - 数据保存在当前浏览器的 OPFS 中，按浏览器配置和站点来源隔离。
-- 清除站点数据、更换浏览器或更换域名不会自动迁移数据库，请定期使用“数据库导入导出”备份。
+- 清除站点数据、更换浏览器或更换域名不会自动迁移数据库。
+
+### 服务端部署
+
+```bash
+npm ci --omit=dev
+npm run build
+NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATA_DIR=/var/lib/ruoyijs ADMIN_PASSWORD='强密码' npm start
+```
+
+Node.js 服务同时提供：
+
+- `dist/` 静态页面
+- `/api/rpc` 业务 RPC
+- `/api/events` 事件轮询
+- `/api/database/export`、`/api/database/import`
+- `/api/attachments/:id`
+
+服务端数据库默认位于：
+
+```text
+data/admin.sqlite
+```
+
+该目录已加入 `.gitignore`，不要提交真实数据库文件。
+
+### Docker
+
+```bash
+ADMIN_PASSWORD='强密码' docker compose up -d --build
+```
+
+默认端口 `3000`，数据挂载到宿主机 `./data`。容器使用单进程、单 SQLite 文件，不支持多实例共享同一数据目录。
 
 ## 测试
 
 ```bash
-# 单元测试与 Worker 仓储测试
+# 单元测试与浏览器 Worker 仓储测试
 npm test
 
-# 桌面 Chrome E2E
+# 服务端适配器、迁移、事务与调度测试
+npm run test:server
+
+# 静态模式桌面 Chrome E2E
 npm run test:e2e
+
+# 服务端模式 E2E
+npm run test:server:e2e
 
 # H5 多视口矩阵
 npm run test:h5
 
-# 构建后静态产物校验
+# 构建与产物校验
 npm run build
 npm run verify:static
+npm run verify:server
 
 # 发布产物哈希
 npm run release:check
+
+# 一键基础检查
+npm run check
 ```
 
 H5 默认覆盖：
@@ -105,23 +238,19 @@ H5 默认覆盖：
 
 推荐使用最新版 Chrome 或 Edge。
 
-项目启动时会检测：
-
-- 安全上下文
-- OPFS
-- SharedWorker
-- SQLite WASM 运行能力
-
-不支持这些能力的浏览器会显示启动错误，不会伪造后端可用状态。
+- **服务端模式**：业务逻辑在 Node.js，浏览器只需支持现代 ES Modules 与 Fetch。
+- **静态模式**：需要 OPFS、SharedWorker、WebAssembly 等浏览器能力。
 
 当前验证边界：
 
-- Chrome：完整 E2E 与 H5 矩阵
-- Firefox：基础冒烟
-- WebKit / iOS Safari：受 SQLite SAHPool 环境限制，尚未完成真机运行时验证
+- Chrome：静态 E2E、服务端 E2E 与 H5 矩阵
+- Firefox：静态模式基础冒烟
+- WebKit / iOS Safari：静态模式受 SQLite SAHPool 环境限制，尚未完成真机运行时验证
 - 微信内置浏览器：尚未完成真机验证
 
-## 数据与备份
+## 数据、调度与备份
+
+### 静态模式
 
 - 逻辑库：`/admin.sqlite`
 - 实际位置：当前浏览器、当前站点来源的 OPFS
@@ -129,11 +258,22 @@ H5 默认覆盖：
 - 后台任务：仅在至少一个应用标签页打开期间运行
 - 跨设备：不同步
 
+### 服务端模式
+
+- 数据库：服务器 `DATA_DIR/admin.sqlite`
+- 所有用户共享同一份数据
+- 任务每 5 秒检查一次，指标与告警每 30 秒执行一次
+- 关闭全部浏览器后，服务端调度继续运行
+- 服务重启后任务配置、暂停状态与会话按数据库记录恢复
+- 单进程锁防止两个 Node.js 进程同时调度同一数据库
+
 备份流程：
 
 1. 进入“系统工具 → 数据库导入导出”
 2. 导出 `admin.sqlite`
-3. 在另一浏览器或设备中导入该文件
+3. 在新服务器或新浏览器中导入该文件
+
+导出前服务端会执行 WAL checkpoint，保证文件完整。
 
 ## 密码规则
 
@@ -154,47 +294,59 @@ js项目/
 ├─ public/
 │  └─ favicon.svg
 ├─ src/
-│  ├─ main.js                 # 启动、登录、会话、样式入口
-│  ├─ db/                     # DbClient、SharedWorker 传输
+│  ├─ main.js                 # 启动、模式探测、登录、会话
+│  ├─ db/                     # DbClient、Worker/HTTP transport、协议
 │  ├─ ui/                     # 应用壳、路由、表格、表单、弹窗、树控件
 │  ├─ features/               # 各业务域页面与动态运行时
 │  └─ styles/                 # 基础、金融紧凑、H5 响应式样式
+├─ server/
+│  ├─ index.js / app.js       # HTTP 服务、静态托管、API
+│  ├─ db/                     # node:sqlite 适配、SQL loader、进程锁
+│  ├─ services/               # runtime、RPC、调度、事件、Presence
+│  └─ workers/                # 可终止的 SQL 控制台 Worker
 ├─ workers/
-│  ├─ shared-db.worker.js     # 多标签页 Broker、Presence、调度
-│  ├─ db.worker.js            # Dedicated Worker，持有 SQLite
+│  ├─ shared-db.worker.js     # 静态模式 Broker、Presence、调度
+│  ├─ db.worker.js            # 静态模式 Dedicated Worker
 │  └─ sqlite/                 # Schema、迁移、仓储、查询/事务注册表
-├─ shared/                    # 跨 Worker 与 UI 的协议、头像目录
-├─ scripts/                   # 构建清理、静态校验、发布检查
-└─ tests/                     # Vitest 与 Playwright
+├─ shared/                    # 跨 Worker、服务端与 UI 的协议、头像目录
+├─ scripts/                   # 构建、校验、发布、开发启动
+└─ tests/                     # 单元、Worker、服务端与 Playwright
 ```
 
-核心数据流：
+静态模式数据流：
 
 ```text
 UI → DbClient → SharedWorker Broker → Leader Dedicated Worker → SQLite WASM / OPFS
 ```
 
-SharedWorker 不直接持有 SQLite 文件句柄；实际数据库由被选举的 Dedicated Worker 持有，以兼容 OPFS SAHPool 的 API 要求。
+服务端模式数据流：
+
+```text
+UI → DbClient → HTTP RPC → Express → DatabaseRuntime → node:sqlite / data/admin.sqlite
+```
+
+两种模式共用同一套 Schema、迁移、种子、查询注册表、事务注册表和业务仓储。
 
 ## 已知边界
 
-- 无后端、无远程数据库、无跨设备同步
+- 服务端模式是单进程、单机、单 SQLite 文件，不是高可用集群
+- 不支持 MySQL/PostgreSQL、Redis、微服务、多实例选主
 - 未迁移原系统注册功能
 - 不支持 PWA、Service Worker、离线安装或原生 App 封装
 - 不执行任意 JavaScript 插件
-- 关闭所有应用标签页后，后台调度和指标采样停止
 - 表单附件仅允许非图片文件，单文件上限 5MB
-- 当前项目定位为本地优先的管理后台演示与二次开发基础，不应直接视为生产级安全方案
+- 当前项目适合内网部署、本地演示和二次开发，不应直接视为生产级安全方案
 
 ## 安全说明
 
-默认账号和密码是公开演示信息。公网部署前至少应：
+默认账号和密码是公开演示信息。公网或内网正式部署前至少应：
 
-- 修改默认账号密码
+- 生产环境设置强 `ADMIN_PASSWORD`
+- 使用 HTTPS，并通过反向代理限制访问范围
 - 不要在不受信任的站点直接开放 SQL 控制台和数据库导入导出
-- 定期备份并限制数据库文件访问
+- 定期备份并限制数据库文件权限
 - 对富文本、动态页面配置、附件和导入文件进行安全审阅
-- 根据实际部署环境增加 HTTPS、访问控制、监控和审计策略
+- 根据实际环境增加访问控制、监控、审计和告警策略
 
 ## 许可与致谢
 
@@ -205,6 +357,8 @@ SharedWorker 不直接持有 SQLite 文件句柄；实际数据库由被选举�
 - RuoYi 4.8.3：MIT，作为功能与交互参考
 - sqlite-wasm：Apache-2.0
 - fflate：MIT
+- Express：MIT
+- Node.js `node:sqlite`：遵循 Node.js 与 SQLite 的上游许可
 
 ## 作者
 
