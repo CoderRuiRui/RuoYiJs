@@ -1,6 +1,3 @@
-import { migrations } from './migrations/index.js';
-import { seeds } from './seeds/index.js';
-
 const META_SQL = `
   CREATE TABLE IF NOT EXISTS app_meta (
     key TEXT PRIMARY KEY,
@@ -86,10 +83,11 @@ export function validateSchema(db) {
   return { valid: true, tableCount: tables.size };
 }
 
-export function migrate(db) {
+export function migrate(db, migrationsList) {
+  if (!Array.isArray(migrationsList)) throw new Error('缺少迁移列表');
   db.exec(META_SQL);
   const current = getMeta(db, 'schema_version');
-  const latest = migrations.at(-1)?.version || 0;
+  const latest = migrationsList.at(-1)?.version || 0;
   if (current > latest) {
     const error = new Error(`数据库 Schema 版本 ${current} 高于应用版本 ${latest}`);
     error.code = 'SCHEMA_TOO_NEW';
@@ -102,7 +100,7 @@ export function migrate(db) {
     error.code = 'MIGRATION_FAILED';
     throw error;
   }
-  const pending = migrations.filter((migration) => migration.version > current).sort((a, b) => a.version - b.version);
+  const pending = migrationsList.filter((migration) => migration.version > current).sort((a, b) => a.version - b.version);
   if (!pending.length) {
     validateSchema(db);
     return { schemaVersion: current };
@@ -122,17 +120,18 @@ export function migrate(db) {
   return { schemaVersion: latest };
 }
 
-export async function seed(db) {
+export async function seed(db, seedsList, { adminPassword = 'admin123', userPassword = 'admin123' } = {}) {
+  if (!Array.isArray(seedsList)) throw new Error('缺少种子列表');
   const current = getMeta(db, 'seed_version');
-  const latest = seeds.at(-1)?.version || 0;
+  const latest = seedsList.at(-1)?.version || 0;
   if (current >= latest) return { seedVersion: current };
 
   const firstSeed = current === 0;
-  const adminHash = firstSeed ? await hashPassword('admin123') : null;
-  const userHash = firstSeed ? await hashPassword('admin123') : null;
+  const adminHash = firstSeed ? await hashPassword(adminPassword) : null;
+  const userHash = firstSeed ? await hashPassword(userPassword) : null;
 
   db.transaction('IMMEDIATE', () => {
-    for (const entry of seeds.filter((item) => item.version > current).sort((a, b) => a.version - b.version)) {
+    for (const entry of seedsList.filter((item) => item.version > current).sort((a, b) => a.version - b.version)) {
       db.exec(entry.sql);
       setMeta(db, 'seed_version', entry.version);
     }

@@ -13,7 +13,7 @@ describe('shared services migration', () => {
   it('creates schema v9 service tables and menus', () => {
     const db = new sqlite3.oo1.DB(':memory:');
     try {
-      expect(migrate(db).schemaVersion).toBe(10);
+      expect(migrate(db, migrations).schemaVersion).toBe(10);
       const tables = db.selectValues("SELECT name FROM sqlite_master WHERE type = 'table'");
       expect(tables).toEqual(expect.arrayContaining([
         'app_page_definition', 'app_metric_snapshot', 'app_alert_rule', 'app_alert_event', 'app_form_attachment'

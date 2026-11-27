@@ -1,6 +1,8 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import { DatabaseRuntime, normalizeError } from './sqlite/runtime.js';
+import { migrations } from './sqlite/migrations/index.js';
+import { seeds } from './sqlite/seeds/index.js';
 
 let runtime = null;
 let queue = Promise.resolve();
@@ -22,7 +24,7 @@ async function initialize() {
   const sqlite3 = await sqlite3InitModule({ locateFile: () => wasmUrl });
   runtime = new DatabaseRuntime(sqlite3, { postMessage });
   runtime.onChanged = (change) => postMessage({ type: 'db.changed', payload: change });
-  const data = await runtime.initialize();
+  const data = await runtime.initialize({ migrations, seeds });
   postMessage({ type: 'app.ready', payload: data });
   return data;
 }

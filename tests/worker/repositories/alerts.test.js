@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { migrate } from '../../../workers/sqlite/schema.js';
+import { migrations } from '../../../workers/sqlite/migrations/index.js';
 import { alertRuleSave, alertRuleList, alertRuleDelete, alertEventList, alertEventAck } from '../../../workers/sqlite/repositories/alerts.js';
 
 let sqlite3;
@@ -9,7 +10,7 @@ let db;
 beforeAll(async () => {
   sqlite3 = await sqlite3InitModule();
   db = new sqlite3.oo1.DB(':memory:');
-  migrate(db);
+  migrate(db, migrations);
 });
 
 describe('alerts', () => {

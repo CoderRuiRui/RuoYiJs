@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { migrate, seed } from '../../../workers/sqlite/schema.js';
+import { migrations } from '../../../workers/sqlite/migrations/index.js';
+import { seeds } from '../../../workers/sqlite/seeds/index.js';
 import { userSave, userDelete, userStatus, deptSave, userAvatarSelect } from '../../../workers/sqlite/repositories/organization.js';
 import { login } from '../../../workers/sqlite/repositories/auth.js';
 import { menuSave } from '../../../workers/sqlite/repositories/permissions.js';
@@ -11,8 +13,8 @@ let db;
 beforeAll(async () => {
   sqlite3 = await sqlite3InitModule();
   db = new sqlite3.oo1.DB(':memory:');
-  migrate(db);
-  await seed(db);
+  migrate(db, migrations);
+  await seed(db, seeds);
 });
 
 describe('organization data integrity', () => {

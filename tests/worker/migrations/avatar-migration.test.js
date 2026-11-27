@@ -13,7 +13,7 @@ describe('avatar schema migration', () => {
   it('creates schema v9 without the attachment table or column', () => {
     const db = new sqlite3.oo1.DB(':memory:');
     try {
-      const result = migrate(db);
+      const result = migrate(db, migrations);
       expect(result.schemaVersion).toBe(10);
       const columns = db.selectObjects('PRAGMA table_info(sys_user)').map((column) => column.name);
       expect(columns).not.toContain('avatar_attachment_id');

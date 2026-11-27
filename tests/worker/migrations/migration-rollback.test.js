@@ -20,7 +20,7 @@ describe('migration rollback', () => {
       db.exec("INSERT INTO sys_menu(menu_id, menu_name, parent_id, menu_type) VALUES (1, '测试菜单', 0, 'M')");
       db.exec('ALTER TABLE sys_user ADD COLUMN avatar_attachment_id INTEGER');
 
-      expect(() => migrate(db)).toThrow();
+      expect(() => migrate(db, migrations)).toThrow();
       expect(db.selectValue("SELECT value FROM app_meta WHERE key = 'schema_version'")).toBe('1');
       expect(db.selectValue('SELECT menu_type FROM sys_menu WHERE menu_id = 1')).toBe('M');
       expect(db.selectValues('SELECT version FROM schema_migrations ORDER BY version')).toEqual([1]);

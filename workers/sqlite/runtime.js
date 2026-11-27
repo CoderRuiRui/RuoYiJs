@@ -10,10 +10,10 @@ const DB_FILENAME = '/admin.sqlite';
 const SQLITE_HEADER = 'SQLite format 3\0';
 const sensitiveKeys = new Set(['password', 'password_hash', 'token', 'token_hash', 'auth_salt', 'session', 'session_id']);
 
-function configure(db) {
+function configure(db, storage = 'opfs') {
   db.exec('PRAGMA foreign_keys = ON');
-  db.exec('PRAGMA busy_timeout = 3000');
-  db.exec('PRAGMA journal_mode = DELETE');
+  db.exec(`PRAGMA busy_timeout = ${storage === 'server-file' ? 5000 : 3000}`);
+  db.exec(`PRAGMA journal_mode = ${storage === 'server-file' ? 'WAL' : 'DELETE'}`);
   db.exec('PRAGMA synchronous = NORMAL');
 }
 
@@ -45,11 +45,12 @@ function sanitizeAudit(value) {
 }
 
 export class DatabaseRuntime {
-  constructor(sqlite3, { postMessage } = {}) {
+  constructor(sqlite3, { postMessage, db = null, storage = 'opfs' } = {}) {
     this.sqlite3 = sqlite3;
     this.postMessage = postMessage || ((message) => self.postMessage(message));
+    this.storage = storage;
     this.pool = null;
-    this.db = null;
+    this.db = db;
     this.ready = false;
     this.inTransaction = false;
     this.revision = 0;
@@ -68,22 +69,29 @@ export class DatabaseRuntime {
     this.postMessage({ type, payload });
   }
 
-  async initialize() {
-    this.postStatus('vfs', 0.05, '安装 OPFS SAHPool VFS');
-    this.pool = await this.sqlite3.installOpfsSAHPoolVfs({
-      directory: 'ruoyi-admin',
-      preserveOnInitFailure: true
-    });
-
-    this.postStatus('open', 0.2, '打开 /admin.sqlite');
-    this.db = new this.pool.OpfsSAHPoolDb(DB_FILENAME);
-    configure(this.db);
+  async initialize({ migrations, seeds, adminPassword } = {}) {
+    this.migrations = migrations;
+    this.seeds = seeds;
+    this.adminPassword = adminPassword;
+    if (this.db) {
+      this.postStatus('open', 0.2, '打开服务端 SQLite 数据库');
+      configure(this.db, this.storage);
+    } else {
+      this.postStatus('vfs', 0.05, '安装 OPFS SAHPool VFS');
+      this.pool = await this.sqlite3.installOpfsSAHPoolVfs({
+        directory: 'ruoyi-admin',
+        preserveOnInitFailure: true
+      });
+      this.postStatus('open', 0.2, '打开 /admin.sqlite');
+      this.db = new this.pool.OpfsSAHPoolDb(DB_FILENAME);
+      configure(this.db, this.storage);
+    }
 
     this.postStatus('migrate', 0.35, '执行 Schema 迁移');
-    const migrated = migrate(this.db);
+    const migrated = migrate(this.db, migrations);
 
     this.postStatus('seed', 0.6, '写入幂等种子数据');
-    const seeded = await seed(this.db);
+    const seeded = await seed(this.db, seeds, { adminPassword });
 
     this.postStatus('verify', 0.85, '执行 quick_check');
     const quickCheck = this.db.selectValues('PRAGMA quick_check');
@@ -246,6 +254,10 @@ export class DatabaseRuntime {
 
   async runSql(params, token) {
     this.assertReady();
+    if (this.storage === 'server-file') {
+      if (!this.runServerSql) throw new Error('服务端 SQL 执行器未配置');
+      return this.runServerSql(params, token);
+    }
     await this.resolveContext(token);
     const sql = String(params.sql || '').trim();
     if (!sql) throw new Error('SQL 不能为空');
@@ -294,7 +306,9 @@ export class DatabaseRuntime {
     if (Number(this.db.openStatementCount() || 0) !== 0) throw new Error('存在未关闭语句，不能导出');
     const context = audit ? await this.resolveContext(token) : null;
     this.postEvent('db.export.progress', { stage: 'start', progress: 0 });
-    const bytes = this.pool.exportFile(DB_FILENAME);
+    const bytes = this.storage === 'server-file'
+      ? await this.exportServerDatabase()
+      : this.pool.exportFile(DB_FILENAME);
     assertHeader(bytes);
     if (context) {
       this.db.transaction('IMMEDIATE', () => runRegisteredStatement(this.db, 'audit.record', {
@@ -311,6 +325,10 @@ export class DatabaseRuntime {
     try {
       this.assertReady();
       assertHeader(bytes);
+      if (this.storage === 'server-file') {
+        if (!this.importServerDatabase) throw new Error('服务端数据库导入器未配置');
+        return this.importServerDatabase(bytes, token);
+      }
       if (this.inTransaction) throw new Error('事务中不能导入');
       this.postEvent('db.import.progress', { stage: 'backup', progress: 0.1 });
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -333,8 +351,8 @@ export class DatabaseRuntime {
         this.postEvent('db.import.progress', { stage: 'reopen', progress: 0.5 });
         this.db = new this.pool.OpfsSAHPoolDb(DB_FILENAME);
         configure(this.db);
-        const migrated = migrate(this.db);
-        const seeded = await seed(this.db);
+        const migrated = migrate(this.db, this.migrations);
+        const seeded = await seed(this.db, this.seeds, { adminPassword: this.adminPassword });
         this.postEvent('db.import.progress', { stage: 'verify', progress: 0.8 });
         const quickCheck = this.db.selectValues('PRAGMA quick_check');
         if (quickCheck.length !== 1 || quickCheck[0] !== 'ok') throw new Error('导入后的数据库校验失败');
@@ -358,8 +376,8 @@ export class DatabaseRuntime {
           await this.pool.importDb(DB_FILENAME, backup);
           this.db = new this.pool.OpfsSAHPoolDb(DB_FILENAME);
           configure(this.db);
-          migrate(this.db);
-          await seed(this.db);
+          migrate(this.db, this.migrations);
+          await seed(this.db, this.seeds, { adminPassword: this.adminPassword });
           this.postEvent('db.import.progress', { stage: 'restored', progress: 1 });
         } catch (restoreError) {
           throw new Error(`导入失败且恢复失败: ${restoreError.message}`);
@@ -496,7 +514,7 @@ export class DatabaseRuntime {
 
   status() {
     return {
-      vfs: 'opfs-sahpool',
+      vfs: this.storage === 'server-file' ? 'server-file' : 'opfs-sahpool',
       filename: DB_FILENAME,
       schemaVersion: this.db ? getSchemaVersion(this.db) : 0,
       seedVersion: this.db ? getSeedVersion(this.db) : 0,

@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { migrate, seed } from '../../../workers/sqlite/schema.js';
+import { migrations } from '../../../workers/sqlite/migrations/index.js';
+import { seeds } from '../../../workers/sqlite/seeds/index.js';
 import {
   formSave,
   formPublish,
@@ -24,8 +26,8 @@ const ry = { userId: 2, loginName: 'ry', userName: '测试员', operator: '测�
 beforeAll(async () => {
   sqlite3 = await sqlite3InitModule();
   db = new sqlite3.oo1.DB(':memory:');
-  migrate(db);
-  await seed(db);
+  migrate(db, migrations);
+  await seed(db, seeds);
 });
 
 describe('form production repository', () => {

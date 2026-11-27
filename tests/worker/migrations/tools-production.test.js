@@ -13,7 +13,7 @@ describe('tools production migration', () => {
   it('creates schema v10 tables and removes the form center menu', () => {
     const db = new sqlite3.oo1.DB(':memory:');
     try {
-      expect(migrate(db).schemaVersion).toBe(10);
+      expect(migrate(db, migrations).schemaVersion).toBe(10);
       const tables = db.selectValues("SELECT name FROM sqlite_master WHERE type = 'table'");
       expect(tables).toEqual(expect.arrayContaining(['app_form_definition', 'app_form_version', 'app_form_submission']));
       const columns = db.selectObjects('PRAGMA table_info(app_form_definition)').map((column) => column.name);
@@ -37,7 +37,7 @@ describe('tools production migration', () => {
         VALUES (1, '管理员', 'admin', 1, '1', '0', '0'), (2, '普通', 'common', 2, '3', '0', '0')`);
       db.exec(`INSERT INTO app_form_definition(form_id, form_name, form_key, definition_json, definition_version, status)
         VALUES (1, '旧表单', 'old.form', '{"fields":[{"name":"title","label":"标题","type":"text"}]}', 1, '0')`);
-      migrate(db);
+      migrate(db, migrations);
       expect(db.selectValue('SELECT published_version FROM app_form_definition WHERE form_id = 1')).toBe(1);
       expect(db.selectValue("SELECT COUNT(*) FROM sys_role_menu WHERE role_id = 2 AND menu_id = 25")).toBe(0);
       expect(db.selectValue("SELECT COUNT(*) FROM sys_role_menu WHERE role_id = 2 AND menu_id = 28")).toBe(1);
