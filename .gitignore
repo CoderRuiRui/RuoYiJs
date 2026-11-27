@@ -4,3 +4,7 @@ playwright-report/
 test-results/
 coverage/
 *.local
+.env
+data/
+*.sqlite
+*.sqlite-*
