@@ -1,0 +1,68 @@
+:root {
+  color-scheme: light;
+  --bg: #f3f6fb;
+  --surface: #ffffff;
+  --surface-soft: #f8fafc;
+  --text: #1f2937;
+  --text-soft: #64748b;
+  --border: #e2e8f0;
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --primary-soft: #dbeafe;
+  --success: #16a34a;
+  --danger: #dc2626;
+  --shadow: 0 20px 60px rgba(15, 23, 42, 0.12);
+  --radius: 14px;
+  font-family: Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--bg); color: var(--text); }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+
+.boot-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(37, 99, 235, 0.12), transparent 34%),
+    radial-gradient(circle at 85% 80%, rgba(14, 165, 233, 0.10), transparent 32%),
+    var(--bg);
+}
+
+.boot-card {
+  width: min(520px, 100%);
+  padding: 36px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.brand-mark {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--primary), #0ea5e9);
+  color: #fff;
+  font-size: 26px;
+  font-weight: 800;
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
+}
+
+.boot-card h1 { margin: 0 0 10px; font-size: 25px; letter-spacing: -0.02em; }
+.boot-subtitle { margin: 0 0 26px; color: var(--text-soft); }
+.boot-progress { height: 6px; overflow: hidden; border-radius: 999px; background: var(--primary-soft); }
+.boot-progress span { display: block; width: 8%; height: 100%; border-radius: inherit; background: var(--primary); transition: width 240ms ease; }
+.boot-detail { margin: 16px 0 0; color: var(--text-soft); font-size: 13px; line-height: 1.7; }
+.status-list { margin: 24px 0; border-top: 1px solid var(--border); }
+.status-list div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; }
+.status-list span { color: var(--text-soft); }
+.status-list strong { font-weight: 600; text-align: right; }
+.error-card .brand-mark { background: linear-gradient(135deg, var(--danger), #f97316); box-shadow: 0 10px 24px rgba(220, 38, 38, 0.22); }

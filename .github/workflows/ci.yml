@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit and worker tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Verify static output
+        run: npm run verify:static
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Desktop E2E
+        run: npm run test:e2e
+
+      - name: H5 viewport matrix
+        run: npm run test:h5
+
+      - name: Release artifact check
+        run: npm run release:check

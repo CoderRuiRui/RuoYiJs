@@ -1,0 +1,51 @@
+{
+  "name": "ruoyi-static-admin",
+  "private": true,
+  "version": "0.1.0",
+  "author": "码工瑞瑞",
+  "description": "纯静态 SQLite + JavaScript 管理后台，支持 OPFS、SharedWorker、动态页面与 H5。",
+  "keywords": [
+    "ruoyi",
+    "sqlite",
+    "wasm",
+    "opfs",
+    "sharedworker",
+    "static-admin",
+    "h5"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://gitee.com/chensanzang/RuoYiJs.git"
+  },
+  "homepage": "https://gitee.com/chensanzang/RuoYiJs",
+  "bugs": {
+    "url": "https://gitee.com/chensanzang/RuoYiJs/issues"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "prebuild": "node scripts/clean-dist.mjs",
+    "build": "vite build",
+    "postbuild": "node scripts/copy-legal.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:h5": "playwright test --config playwright.h5.config.js",
+    "verify:static": "node scripts/verify-static.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "check": "npm run test && npm run build && npm run verify:static"
+  },
+  "dependencies": {
+    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
+    "fflate": "^0.8.3"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
+  }
+}
