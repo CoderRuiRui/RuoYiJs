@@ -1,4 +1,5 @@
 import { MessageType, createRequest, isErrorResponse } from './protocol.js';
+import { HttpTransport } from './http-transport.js';
 
 const wait = (duration = 0) => new Promise((resolve) => setTimeout(resolve, duration));
 
@@ -60,13 +61,15 @@ const tokenRequestTypes = new Set([
 ]);
 
 export class DbClient {
-  constructor({ onStatus, onReady, onChanged, onSessionRevoked, onPermissionChanged, onProgress, onPresenceChanged, onAlert, onMetrics, getToken } = {}) {
+  constructor({ onStatus, onReady, onChanged, onSessionRevoked, onPermissionChanged, onProgress, onPresenceChanged, onAlert, onMetrics, getToken, serverMode = false, baseURL = '' } = {}) {
     this.worker = null;
     this.port = null;
     this.transport = null;
     this.leaderWorker = null;
     this.clientId = crypto.randomUUID();
     this.mode = null;
+    this.serverMode = serverMode;
+    this.baseURL = baseURL;
     this.pending = new Map();
     this.ready = false;
     this.onStatus = onStatus;
@@ -83,7 +86,7 @@ export class DbClient {
   }
 
   async init() {
-    if (this.worker) return this.status();
+    if (this.transport) return this.status();
     const handleMessage = ({ data }) => {
       if (data.type === MessageType.APP_STATUS) {
         this.onStatus?.(data.payload);
@@ -157,6 +160,21 @@ export class DbClient {
       for (const pending of this.pending.values()) pending.reject(new Error(event.message || 'Worker 运行失败'));
       this.pending.clear();
     };
+    if (this.serverMode) {
+      this.mode = 'server';
+      this.transport = new HttpTransport({
+        baseURL: this.baseURL,
+        getToken: this.getToken,
+        onMessage: handleMessage,
+        onError: handleError
+      });
+      this.transport.onmessage = handleMessage;
+      this.transport.start();
+      const status = await this.request(MessageType.APP_INIT);
+      this.ready = true;
+      this.onReady?.(status);
+      return status;
+    }
     if (typeof SharedWorker !== 'undefined') {
       this.mode = 'shared';
       this.worker = new SharedWorker(new URL('../../workers/shared-db.worker.js', import.meta.url), { type: 'module' });
@@ -196,7 +214,7 @@ export class DbClient {
   }
 
   request(type, payload = {}) {
-    if (!this.worker) return Promise.reject(new Error('Worker 尚未创建'));
+    if (!this.transport) return Promise.reject(new Error('Worker 尚未创建'));
     if (!this.ready && type !== MessageType.APP_INIT) return Promise.reject(new Error('NOT_READY'));
     const requestPayload = tokenRequestTypes.has(type)
       ? { ...payload, token: payload.token || this.getToken() }
@@ -298,7 +316,8 @@ export class DbClient {
     this.pending.clear();
     this.leaderWorker?.terminate();
     this.leaderWorker = null;
-    if (this.mode === 'shared') this.port?.close();
+    if (this.mode === 'server') this.transport?.close();
+    else if (this.mode === 'shared') this.port?.close();
     else this.worker?.terminate();
     this.worker = null;
     this.port = null;

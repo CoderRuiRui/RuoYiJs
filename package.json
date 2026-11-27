@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "author": "码工瑞瑞",
-  "description": "纯静态 SQLite + JavaScript 管理后台，支持 OPFS、SharedWorker、动态页面与 H5。",
+  "description": "RuoYiJs 静态前端 + Node.js 服务端单体，支持 SQLite、SharedWorker、动态页面与 H5。",
   "keywords": [
     "ruoyi",
     "sqlite",
@@ -28,19 +28,28 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:web": "vite",
+    "dev:server": "node --watch server/index.js",
+    "dev:all": "node scripts/dev-all.mjs",
     "prebuild": "node scripts/clean-dist.mjs",
     "build": "vite build",
     "postbuild": "node scripts/copy-legal.mjs",
+    "start": "node server/index.js",
     "preview": "vite preview",
+    "preview:server": "node server/index.js",
     "test": "vitest run",
+    "test:server": "vitest run --config vitest.server.config.js",
     "test:e2e": "playwright test",
+    "test:server:e2e": "playwright test --config playwright.server.config.js",
     "test:h5": "playwright test --config playwright.h5.config.js",
     "verify:static": "node scripts/verify-static.mjs",
+    "verify:server": "node scripts/verify-server.mjs",
     "release:check": "node scripts/release-check.mjs",
-    "check": "npm run test && npm run build && npm run verify:static"
+    "check": "npm run test && npm run test:server && npm run build && npm run verify:static && npm run verify:server"
   },
   "dependencies": {
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
+    "express": "^5.3.0",
     "fflate": "^0.8.3"
   },
   "devDependencies": {

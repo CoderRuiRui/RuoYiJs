@@ -47,8 +47,8 @@ function handlePermissionChanged() {
   if (currentSession) enterApp(currentSession);
 }
 
-function renderBoot(message, progress = 0) {
-  root.innerHTML = `<main class="boot-screen"><section class="boot-card"><div class="brand-mark"><img class="brand-icon" src="./favicon.svg" alt="" /></div><h1>RuoYiJs</h1><p class="boot-subtitle">${message}</p><div class="boot-progress"><span style="width:${progress}%"></span></div><p class="boot-detail">专用 Worker · SQLite WASM · OPFS</p></section></main>`;
+function renderBoot(message, progress = 0, detail = '专用 Worker · SQLite WASM · OPFS') {
+  root.innerHTML = `<main class="boot-screen"><section class="boot-card"><div class="brand-mark"><img class="brand-icon" src="./favicon.svg" alt="" /></div><h1>RuoYiJs</h1><p class="boot-subtitle">${message}</p><div class="boot-progress"><span style="width:${progress}%"></span></div><p class="boot-detail">${detail}</p></section></main>`;
 }
 
 function renderBlocked() {
@@ -78,9 +78,9 @@ function renderLogin() {
           <div class="login-specs">
             <span class="login-stack-label">TECH STACK</span>
             <dl>
-              <div><dt>运行形态</dt><dd>纯静态 · 无后端</dd></div>
-              <div><dt>数据存储</dt><dd>SQLite WASM · OPFS</dd></div>
-              <div><dt>并发模型</dt><dd>SharedWorker 多标签共享</dd></div>
+              <div><dt>运行形态</dt><dd>${client?.mode === 'server' ? 'Node.js 服务端单体' : '纯静态 · 无后端'}</dd></div>
+              <div><dt>数据存储</dt><dd>${client?.mode === 'server' ? '服务端 SQLite 文件' : 'SQLite WASM · OPFS'}</dd></div>
+              <div><dt>并发模型</dt><dd>${client?.mode === 'server' ? 'HTTP API · 多用户共享' : 'SharedWorker 多标签共享'}</dd></div>
               <div><dt>构建工具</dt><dd>Vite · ES Modules</dd></div>
             </dl>
           </div>
@@ -153,28 +153,43 @@ async function enterApp(session) {
   if (!location.hash) navigate('dashboard');
 }
 
+async function detectServerMode() {
+  try {
+    const response = await fetch('/api/health', { cache: 'no-store' });
+    if (!response.ok) return false;
+    const data = await response.json();
+    return data?.ok === true && data?.mode === 'server';
+  } catch {
+    return false;
+  }
+}
+
 async function boot() {
   try {
-    renderBoot('检查浏览器环境', 5);
-    if (!window.isSecureContext) throw new Error('需要 HTTPS 或 localhost 安全上下文');
-    if (!navigator.storage?.getDirectory) throw new Error('当前浏览器不支持 OPFS');
-    if (typeof SharedWorker === 'undefined') {
-      renderBoot('获取单实例锁', 15);
-      if (!(await acquireLock())) {
-        renderBlocked();
-        return;
+    const serverMode = await detectServerMode();
+    renderBoot(serverMode ? '连接服务端数据库' : '检查浏览器环境', 5, serverMode ? 'Node.js 服务端 · SQLite 文件' : '专用 Worker · SQLite WASM · OPFS');
+    if (!serverMode) {
+      if (!window.isSecureContext) throw new Error('需要 HTTPS 或 localhost 安全上下文');
+      if (!navigator.storage?.getDirectory) throw new Error('当前浏览器不支持 OPFS');
+      if (typeof SharedWorker === 'undefined') {
+        renderBoot('获取单实例锁', 15);
+        if (!(await acquireLock())) {
+          renderBlocked();
+          return;
+        }
+      } else {
+        renderBoot('连接共享数据库 Worker', 15);
       }
-    } else {
-      renderBoot('连接共享数据库 Worker', 15);
+      broadcast = new DbBroadcast((message) => {
+        if (message?.type === 'session.revoked') handleSessionRevoked(message.payload);
+        else if (message?.type === 'permission.changed') handlePermissionChanged();
+        else if (message?.type === 'db.changed') toast('数据库已在其他上下文发生变化，请刷新当前页', 'info');
+      });
     }
-    renderBoot('初始化数据库 Worker', 25);
-    broadcast = new DbBroadcast((message) => {
-      if (message?.type === 'session.revoked') handleSessionRevoked(message.payload);
-      else if (message?.type === 'permission.changed') handlePermissionChanged();
-      else if (message?.type === 'db.changed') toast('数据库已在其他上下文发生变化，请刷新当前页', 'info');
-    });
+    renderBoot(serverMode ? '初始化服务端连接' : '初始化数据库 Worker', 25, serverMode ? 'HTTP API · 多用户共享' : '专用 Worker · SQLite WASM · OPFS');
     client = new DbClient({
-      onStatus: ({ message, progress }) => renderBoot(message || '初始化中', Math.round(progress * 100)),
+      serverMode,
+      onStatus: ({ message, progress }) => renderBoot(message || '初始化中', Math.round(progress * 100), serverMode ? 'HTTP API · 多用户共享' : '专用 Worker · SQLite WASM · OPFS'),
       onChanged: (change) => {
         if (change.operation === 'db.import') {
           setTimeout(() => location.reload(), 300);
@@ -196,7 +211,7 @@ async function boot() {
     });
     const status = await client.init();
     window.__ruoyi = { client };
-    renderBoot('数据库已就绪', 100);
+    renderBoot('数据库已就绪', 100, serverMode ? '服务端 SQLite · 共享数据' : '专用 Worker · SQLite WASM · OPFS');
     const token = sessionStorage.getItem('ruoyi.token');
     if (token) {
       const session = await client.validateSession(token);
@@ -210,7 +225,7 @@ async function boot() {
     }
     return status;
   } catch (error) {
-    root.innerHTML = `<main class="boot-screen"><section class="boot-card"><div class="brand-mark">!</div><h1>无法启动应用</h1><p class="boot-subtitle">${error.message}</p><p class="boot-detail">请使用 Chrome/Edge，通过 localhost 或 HTTPS 打开。</p></section></main>`;
+    root.innerHTML = `<main class="boot-screen"><section class="boot-card"><div class="brand-mark">!</div><h1>无法启动应用</h1><p class="boot-subtitle">${error.message}</p><p class="boot-detail">请检查服务端状态，或使用 Chrome/Edge 通过 localhost/HTTPS 打开静态模式。</p></section></main>`;
   }
 }
 

@@ -129,7 +129,7 @@ test('T18 页面只请求静态资源，不调用业务 API', async ({ page }) =
   await login(page);
   await page.evaluate(() => { location.hash = '#/system/user'; });
   await expect(page.getByRole('heading', { name: '用户管理', exact: true })).toBeVisible();
-  expect(requests.some((url) => /\/(api|actuator|swagger)(\/|$)/i.test(url))).toBe(false);
+  expect(requests.some((url) => /\/(api\/(?!health($|\?))|actuator|swagger)(\/|$)/i.test(url))).toBe(false);
 });
 
 test('T06/T07 SQL 分页与写后 refresh 返回新值', async ({ page }) => {
