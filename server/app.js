@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import { config } from './config.js';
 import { createRpcHandler } from './services/rpc.js';
+import { sha256Hex } from '../workers/sqlite/repositories/auth.js';
 
 function tokenFrom(req) {
   const header = String(req.headers.authorization || '');
@@ -74,8 +75,20 @@ export function createApp(runtime, eventHub, services) {
 
   app.get('/api/events', async (req, res) => {
     try {
-      const { token, session } = await sessionContext(runtime, req);
-      sendJson(res, eventHub.list(session.tokenHash, Number(req.query.after || 0)));
+      const token = tokenFrom(req);
+      const after = Number(req.query.after || 0);
+      const tokenHash = await sha256Hex(token || '');
+      const queued = eventHub.list(tokenHash, after);
+      if (queued.events.length) {
+        sendJson(res, queued);
+        return;
+      }
+      const session = await runtime.authValidate({ token });
+      if (!session.valid) {
+        res.status(401).json({ code: 'AUTH_REQUIRED', message: '会话无效或已过期' });
+        return;
+      }
+      sendJson(res, eventHub.list(session.tokenHash, after));
     } catch (error) {
       res.status(error.code === 'AUTH_REQUIRED' ? 401 : 500).json({ code: error.code || 'INTERNAL', message: error.message });
     }
@@ -117,6 +130,16 @@ export function createApp(runtime, eventHub, services) {
       res.status(error.code === 'AUTH_REQUIRED' ? 401 : 500).json({ code: error.code || 'INTERNAL', message: error.message });
     }
   });
+
+  if (process.env.ENABLE_TEST_RESET === '1') {
+    app.post('/api/test/reset', async (_req, res) => {
+      services.scheduler.pause();
+      eventHub.reset();
+      await runtime.resetForTest();
+      services.scheduler.resume();
+      res.json({ ok: true });
+    });
+  }
 
   const dist = path.resolve('dist');
   app.use(express.static(dist, { index: false, maxAge: '1h', setHeaders: (res, file) => {

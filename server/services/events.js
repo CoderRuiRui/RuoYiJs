@@ -41,4 +41,10 @@ export class EventHub {
     this.queues.delete(tokenHash);
     this.targetHistory.delete(tokenHash);
   }
+
+  reset() {
+    this.queues.clear();
+    this.history = [];
+    this.targetHistory.clear();
+  }
 }
