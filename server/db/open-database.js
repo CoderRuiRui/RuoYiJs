@@ -2,6 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { NodeSqliteAdapter } from './node-sqlite-adapter.js';
 
+function removeLock(lockFile) {
+  try { fs.unlinkSync(lockFile); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+}
+
 function acquireLock(lockFile) {
   fs.mkdirSync(path.dirname(lockFile), { recursive: true });
   try {
@@ -35,7 +40,7 @@ export function openServerDatabase({ file, lockFile }) {
     db.exec('PRAGMA synchronous = NORMAL');
   } catch (error) {
     db.close();
-    fs.rmSync(lockFile, { force: true });
+    removeLock(lockFile);
     throw error;
   }
   const store = {
@@ -44,7 +49,7 @@ export function openServerDatabase({ file, lockFile }) {
     lockFile,
     close() {
       this.db.close();
-      fs.rmSync(this.lockFile, { force: true });
+      removeLock(this.lockFile);
     }
   };
   return store;

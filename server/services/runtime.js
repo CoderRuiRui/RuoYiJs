@@ -61,10 +61,11 @@ export async function createServerRuntime(postMessage = () => {}) {
     runtime.ready = false;
     runtime.db.close();
     removeSidecars(store.file);
+    fs.rmSync(store.file, { force: true });
     const temp = `${store.file}.import-${Date.now()}`;
     try {
       fs.writeFileSync(temp, bytes);
-      fs.renameSync(temp, store.file);
+      fs.copyFileSync(temp, store.file);
       runtime.postEvent('db.import.progress', { stage: 'reopen', progress: 0.5 });
       const migrated = await reopen(runtime);
       runtime.postEvent('db.import.progress', { stage: 'done', progress: 1 });
@@ -119,6 +120,15 @@ export async function createServerRuntime(postMessage = () => {}) {
       durationMs: performance.now() - startedAt,
       truncated
     };
+  };
+
+  runtime.resetForTest = async () => {
+    runtime.ready = false;
+    store.db.close();
+    for (const suffix of ['', '-wal', '-shm']) fs.rmSync(`${store.file}${suffix}`, { force: true });
+    store.db = new NodeSqliteAdapter(store.file);
+    runtime.db = store.db;
+    await runtime.initialize({ migrations: runtime.migrations, seeds: runtime.seeds, adminPassword: config.adminPassword });
   };
 
   await runtime.initialize({ migrations: runtime.migrations, seeds: runtime.seeds, adminPassword: config.adminPassword });
