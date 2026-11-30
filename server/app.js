@@ -131,7 +131,7 @@ export function createApp(runtime, eventHub, services) {
     }
   });
 
-  if (process.env.ENABLE_TEST_RESET === '1') {
+  if (process.env.ENABLE_TEST_RESET === '1' && !config.production) {
     app.post('/api/test/reset', async (_req, res) => {
       services.scheduler.pause();
       eventHub.reset();
