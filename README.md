@@ -358,19 +358,7 @@ UI → DbClient → SharedWorker Broker → Leader Dedicated Worker → SQLite W
 
 服务端模式数据流：
 
-```## 参与贡献
-
-欢迎 Issue 和 Pull Request。请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，里面写明了两个分支的分工、提交前必须跑的检查命令和代码约定。
-
-- 反馈问题：[Issues](https://gitee.com/chensanzang/RuoYiJs/issues)（建议勾选「使用 Issue 模板」）
-- 提交改动：[Pull Requests](https://gitee.com/chensanzang/RuoYiJs/pulls)
-- 版本变更：[CHANGELOG.md](CHANGELOG.md)
-- 安全漏洞：请勿公开提 Issue，见 [SECURITY.md](SECURITY.md)
-- 在线演示：https://niu2.137027.xyz/ruoyijs/ （静态模式，数据只存在你自己浏览器的 OPFS 中）
-
-第一次贡献可以从带 `good first issue` 标签的任务开始。
-
-text
+```text
 UI → DbClient → HTTP RPC → Express → DatabaseRuntime → node:sqlite / data/admin.sqlite
 ```
 
@@ -396,6 +384,18 @@ UI → DbClient → HTTP RPC → Express → DatabaseRuntime → node:sqlite / d
 - 定期备份并限制数据库文件权限
 - 对富文本、动态页面配置、附件和导入文件进行安全审阅
 - 根据实际环境增加访问控制、监控、审计和告警策略
+
+## 参与贡献
+
+欢迎 Issue 和 Pull Request。请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，里面写明了两个分支的分工、提交前必须跑的检查命令和代码约定。
+
+- 反馈问题：[Issues](https://gitee.com/chensanzang/RuoYiJs/issues)（建议勾选「使用 Issue 模板」）
+- 提交改动：[Pull Requests](https://gitee.com/chensanzang/RuoYiJs/pulls)
+- 版本变更：[CHANGELOG.md](CHANGELOG.md)
+- 安全漏洞：请勿公开提 Issue，见 [SECURITY.md](SECURITY.md)
+- 在线演示：https://niu2.137027.xyz/ruoyijs/ （静态模式，数据只存在你自己浏览器的 OPFS 中）
+
+第一次贡献可以从带 `good first issue` 标签的任务开始。
 
 ## 许可与致谢
 
