@@ -1,5 +1,11 @@
 # RuoYiJs
 
+[![Gitee Star](https://gitee.com/chensanzang/RuoYiJs/badge/star.svg?theme=gvp)](https://gitee.com/chensanzang/RuoYiJs)
+[![License MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D22.12.0-brightgreen.svg)](package.json)
+[![Demo](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E6%BC%94%E7%A4%BA-online-blue.svg)](https://niu2.137027.xyz/ruoyijs/)
+[![Issues](https://img.shields.io/badge/%E9%97%AE%E9%A2%98%E5%8F%8D%E9%A6%88-Issues-orange.svg)](https://gitee.com/chensanzang/RuoYiJs/issues)
+
 RuoYiJs 是一个受 RuoYi 4.8.3 启发的管理后台，支持两种运行模式：
 
 1. **静态模式**：原生 HTML/CSS/JavaScript + SQLite WASM + OPFS + SharedWorker，无需后端。
@@ -352,7 +358,19 @@ UI → DbClient → SharedWorker Broker → Leader Dedicated Worker → SQLite W
 
 服务端模式数据流：
 
-```text
+```## 参与贡献
+
+欢迎 Issue 和 Pull Request。请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，里面写明了两个分支的分工、提交前必须跑的检查命令和代码约定。
+
+- 反馈问题：[Issues](https://gitee.com/chensanzang/RuoYiJs/issues)（建议勾选「使用 Issue 模板」）
+- 提交改动：[Pull Requests](https://gitee.com/chensanzang/RuoYiJs/pulls)
+- 版本变更：[CHANGELOG.md](CHANGELOG.md)
+- 安全漏洞：请勿公开提 Issue，见 [SECURITY.md](SECURITY.md)
+- 在线演示：https://niu2.137027.xyz/ruoyijs/ （静态模式，数据只存在你自己浏览器的 OPFS 中）
+
+第一次贡献可以从带 `good first issue` 标签的任务开始。
+
+text
 UI → DbClient → HTTP RPC → Express → DatabaseRuntime → node:sqlite / data/admin.sqlite
 ```
 
