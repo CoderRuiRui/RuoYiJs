@@ -8,3 +8,8 @@ coverage/
 data/
 *.sqlite
 *.sqlite-*
+
+# 允许出现秘密的只有 .env 和 *.local（例如 .env.local）
+# .env.static / .env.server 会被提交并公开，只放模式开关，不要写密码或密钥
+*.pem
+*.key
